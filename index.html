@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<title>Vault</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--fg:#1b1b1d;--mute:#77777d;--line:#e6e6e2;--bad:#c0362c}
+@media(prefers-color-scheme:dark){:root{--bg:#111113;--card:#1b1b1f;--fg:#ededee;--mute:#94949c;--line:#2b2b31;--bad:#ff7a70}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,sans-serif;padding:max(24px,env(safe-area-inset-top)) 20px 100px;max-width:480px;margin:auto}
+h1{font-size:26px;font-weight:650}h2{font-size:20px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);font:inherit}
+button{font:inherit;cursor:pointer;border:0;background:none;color:var(--fg)}
+.primary{width:100%;padding:13px;border-radius:12px;background:var(--fg);color:var(--bg);font-weight:600}
+.link{color:var(--mute);padding:8px}
+.bad{color:var(--bad)}
+.stack{display:flex;flex-direction:column;gap:12px}
+#gate{min-height:75vh;justify-content:center;text-align:center}
+.mute{color:var(--mute);font-size:14px}
+#list{list-style:none;padding:0;margin-top:14px}
+#list button{width:100%;text-align:left;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;overflow-wrap:anywhere}
+#add{position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:max(24px,env(safe-area-inset-bottom));padding:14px 24px;border-radius:30px;background:var(--fg);color:var(--bg);font-weight:600}
+#list small{display:block;color:var(--mute)}
+#key{font:600 18px/1.8 ui-monospace,monospace;text-align:center;user-select:all}
+dialog{border:1px solid var(--line);border-radius:18px;padding:20px;width:min(92vw,420px);background:var(--card);color:var(--fg);margin:auto}
+dialog::backdrop{background:#0008}
+dialog input{background:var(--bg)}
+.field{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.field div{flex:1;min-width:0;overflow-wrap:anywhere}
+.row{display:flex;justify-content:space-between}
+footer{display:flex;justify-content:center;gap:12px;margin-top:24px}
+</style>
+</head>
+<body>
+
+<form id="gate" class="stack">
+  <h1>Vault</h1>
+  <p class="mute" id="gateHint"></p>
+  <input id="pw" type="password" placeholder="Master password" required autocomplete="off">
+  <input id="pw2" type="password" placeholder="Confirm password" autocomplete="off">
+  <button class="primary" id="gateBtn">Unlock</button>
+  <p class="bad" id="gateErr" role="alert"></p>
+  <button type="button" class="link" id="forgot">Forgot password?</button>
+  <button type="button" class="link" id="restoreNew">Restore a backup</button>
+</form>
+
+<main id="app" hidden>
+  <header><h1>Vault</h1><button class="link" id="lock">Lock</button></header>
+  <input id="search" type="search" placeholder="Search" autocomplete="off">
+  <ul id="list"></ul>
+  <p class="mute" id="empty" style="text-align:center">No credentials yet. Tap “+ Add credential” to start.</p>
+  <footer><button class="link" id="backup">Back up</button><button class="link" id="restore">Restore</button><button class="link" id="newKey">Recovery key</button></footer>
+  <button id="add">+ Add credential</button>
+</main>
+
+<dialog id="view">
+  <div class="stack">
+    <h2 id="vName"></h2>
+    <div class="field"><div><p class="mute">User name</p><p id="vUser"></p></div><button class="link" data-copy="user">Copy</button></div>
+    <div class="field"><div><p class="mute">Password</p><p id="vPass"></p></div><button class="link" id="reveal">Show</button><button class="link" data-copy="pass">Copy</button></div>
+    <div class="field"><div><p class="mute">URL</p><p id="vUrl"></p></div><button class="link" id="open">Open</button></div>
+    <div class="row"><button class="link bad" id="del">Delete</button><button class="link" id="edit">Edit</button><button class="link" id="close">Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="editor">
+  <form id="form" class="stack" autocomplete="off">
+    <h2 id="eTitle"></h2>
+    <input name="name" placeholder="Name (e.g. H&amp;M)" required>
+    <input name="user" placeholder="User name" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <input name="pass" type="password" placeholder="Password" autocomplete="new-password">
+    <button type="button" class="link" id="peek">Show password</button>
+    <input name="url" placeholder="URL" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button class="primary">Save</button>
+    <button type="button" class="link" id="cancel">Cancel</button>
+  </form>
+</dialog>
+
+<dialog id="restorer">
+  <form id="rForm" class="stack">
+    <h2>Restore backup</h2>
+    <p class="mute">This replaces everything stored on this phone.</p>
+    <input id="rFile" type="file" required>
+    <input id="rPw" type="password" placeholder="Backup's password or recovery key" required autocomplete="off">
+    <p class="bad" id="rErr" role="alert"></p>
+    <button class="primary">Restore</button>
+    <button type="button" class="link" id="rCancel">Cancel</button>
+  </form>
+</dialog>
+
+<dialog id="keyBox">
+  <div class="stack">
+    <h2>Your recovery key</h2>
+    <p class="mute">If you forget your master password, this is the only way back in. Write it down and keep it away from your phone. It will not be shown again.</p>
+    <p id="key"></p>
+    <button class="link" id="keyCopy">Copy</button>
+    <button class="primary" id="keyDone">I saved it</button>
+  </div>
+</dialog>
+
+<dialog id="reset">
+  <form id="fForm" class="stack">
+    <h2>Reset password</h2>
+    <input id="fKey" placeholder="Recovery key" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <input id="fPw" type="password" placeholder="New master password" required autocomplete="new-password">
+    <input id="fPw2" type="password" placeholder="Confirm new password" required autocomplete="new-password">
+    <p class="bad" id="fErr" role="alert"></p>
+    <button class="primary">Reset password</button>
+    <button type="button" class="link" id="fCancel">Cancel</button>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
